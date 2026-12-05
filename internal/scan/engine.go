@@ -70,7 +70,7 @@ type Result struct {
 var ErrStalled = errors.New("scan stalled: broker stopped delivering records, result is incomplete")
 
 const (
-	defaultChunk = 5000
+	defaultChunk = 500
 	maxChunk     = 200000
 )
 
