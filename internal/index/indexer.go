@@ -133,7 +133,8 @@ func fetchLayout(ctx context.Context, adm *kadm.Client, t string) (layout, error
 	if err != nil {
 		return l, fmt.Errorf("start offsets: %w", err)
 	}
-	ends, err := adm.ListEndOffsets(ctx, t)
+	// The last stable offset: nothing past it is readable yet.
+	ends, err := adm.ListCommittedOffsets(ctx, t)
 	if err == nil {
 		err = ends.Error()
 	}
@@ -211,6 +212,7 @@ func (ix *Indexer) session(ctx context.Context) error {
 		kgo.SeedBrokers(ix.brokers...),
 		kgo.ConsumePartitions(map[string]map[int32]kgo.Offset{ix.topic.Topic: assign}),
 		kgo.KeepControlRecords(),
+		kgo.FetchIsolationLevel(kgo.ReadCommitted()),
 		kgo.FetchMaxWait(500*time.Millisecond),
 	)
 	if err != nil {

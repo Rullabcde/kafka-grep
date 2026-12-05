@@ -3,7 +3,8 @@
 Find Kafka messages by ID or text. `kg` answers ID lookups from a local index and scans the
 broker, newest first, for everything else.
 
-It never joins a consumer group and never commits offsets.
+It never joins a consumer group and never commits offsets. It reads committed data only:
+aborted and still-open transactions are not shown.
 
 ```bash
 kg news-raw 3f9c2a1b7d4e48f6
@@ -56,6 +57,9 @@ kg news-raw 3f9c2a1b --json | jq -r '.value | fromjson | .title'
   "index": [{ "topic": "news-raw", "field": "id" }]
 }
 ```
+
+`allowed_hosts` (list) adds host names the web server answers to; IP addresses, `localhost` and
+the `listen` host are always accepted, other names get 403.
 
 `KG_BROKERS`, `KG_SERVER` and `KG_LISTEN` override the file. `field` is a dotted path into a
 JSON value (`data.article.id`); only strings and numbers are indexed.

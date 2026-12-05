@@ -35,7 +35,7 @@ func NewIDMatcher(field, id string) Matcher {
 }
 
 func (m *idMatcher) Match(_, value []byte, _ []kgo.RecordHeader) (string, string, bool) {
-	if m.needle != nil && !bytes.Contains(value, m.needle) {
+	if m.needle != nil && ruledOut(value, m.needle) {
 		return "", "", false
 	}
 	if got, ok := LookupField(value, m.field); ok && got == m.id {

@@ -1,7 +1,6 @@
 package scan
 
 import (
-	"bytes"
 	"encoding/json"
 	"strings"
 
@@ -45,7 +44,7 @@ func (e *expr) Match(key, value []byte, headers []kgo.RecordHeader) (string, str
 	case isPath:
 		// Skip parsing when the target cannot be in this payload. Not valid
 		// for !=, or for targets that JSON may escape.
-		if e.op != "!=" && plain(e.target) && !bytes.Contains(value, []byte(e.target)) {
+		if e.op != "!=" && plain(e.target) && ruledOut(value, []byte(e.target)) {
 			return "", "", false
 		}
 		got = extractJSON(value, path)

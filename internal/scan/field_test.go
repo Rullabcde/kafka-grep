@@ -30,6 +30,9 @@ func TestLookupFieldRejects(t *testing.T) {
 	}
 }
 
+// backslash keeps \-escapes in test data from being decoded by editors.
+var backslash = string(rune(92))
+
 func idHit(m Matcher, value string) bool {
 	_, _, ok := m.Match(nil, []byte(value), nil)
 	return ok
@@ -38,7 +41,7 @@ func idHit(m Matcher, value string) bool {
 func TestIDMatcherEscaped(t *testing.T) {
 	cases := []struct{ id, value string }{
 		{"a/b", `{"id":"a\/b"}`},
-		{"éx", `{"id":"éx"}`},
+		{"éx", `{"id":"` + backslash + `u00e9x"}`},
 		{`q"z`, `{"id":"q\"z"}`},
 	}
 	for _, c := range cases {

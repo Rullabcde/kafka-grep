@@ -166,6 +166,8 @@ func Run(ctx context.Context, o Options, emit func(Match)) (Result, error) {
 			// Transaction markers occupy offsets; without them a scan can
 			// never see the end of a transactional partition.
 			kgo.KeepControlRecords(),
+			// Rolled-back records were never visible to consumers.
+			kgo.FetchIsolationLevel(kgo.ReadCommitted()),
 			kgo.FetchMaxWait(500*time.Millisecond),
 		)
 		if err != nil {

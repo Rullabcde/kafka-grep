@@ -89,7 +89,8 @@ func (l finder) run() (LookupResult, error) {
 		if err != nil {
 			return res, err
 		}
-		if m.Field == l.r.Field {
+		// IDs too long to index can only be found by scanning.
+		if m.Field == l.r.Field && len(l.r.ID) <= maxIDBytes {
 			if layoutNow, err = fetchLayout(l.ctx, kadm.NewClient(cl), l.r.Topic); err != nil {
 				return res, err
 			}

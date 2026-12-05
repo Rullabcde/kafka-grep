@@ -24,6 +24,8 @@ type Config struct {
 	Listen  string       `json:"listen"`
 	DataDir string       `json:"data_dir"`
 	Index   []IndexTopic `json:"index"`
+	// AllowedHosts are extra host names the web server answers to.
+	AllowedHosts []string `json:"allowed_hosts"`
 }
 
 // Field returns the ID field configured for a topic.
@@ -82,10 +84,15 @@ func Load(path string, getenv func(string) string) (Config, error) {
 	if rest, ok := strings.CutPrefix(c.DataDir, "~/"); ok {
 		c.DataDir = filepath.Join(getenv("HOME"), rest)
 	}
+	seen := map[string]bool{}
 	for i := range c.Index {
 		if c.Index[i].Topic == "" {
 			return c, fmt.Errorf("config %s: index entry %d has no topic", path, i+1)
 		}
+		if seen[c.Index[i].Topic] {
+			return c, fmt.Errorf("config %s: topic %q is listed twice in index", path, c.Index[i].Topic)
+		}
+		seen[c.Index[i].Topic] = true
 		if c.Index[i].Field == "" {
 			c.Index[i].Field = DefaultField
 		}

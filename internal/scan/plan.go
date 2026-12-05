@@ -90,7 +90,8 @@ func PlanRanges(ctx context.Context, cl *kgo.Client, o Options) ([]Range, error)
 	if err != nil {
 		return nil, fmt.Errorf("start offsets: %w", err)
 	}
-	ends, err := adm.ListEndOffsets(ctx, topics...)
+	// The last stable offset: nothing past it is readable yet.
+	ends, err := adm.ListCommittedOffsets(ctx, topics...)
 	if err == nil {
 		err = ends.Error()
 	}
