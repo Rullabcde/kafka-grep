@@ -7,76 +7,6 @@ import (
 	"time"
 )
 
-// TestFilterSubstring memastikan pencarian substring bekerja di key/value/headers.
-func TestFilterSubstring(t *testing.T) {
-	f := NewFilter("payment", FilterOptions{MatchKey: true, MatchValue: true, MatchHeaders: true})
-	if !f.Match([]byte("payment-123"), []byte(`{"txn":"x"}`), map[string]string{"src": "api"}) {
-		t.Fatal("expected match on key")
-	}
-	if !f.Match([]byte("k"), []byte(`{"event":"payment_received"}`), nil) {
-		t.Fatal("expected match on value")
-	}
-	if !f.Match([]byte("k"), []byte(`{}`), map[string]string{"origin": "payment_service"}) {
-		t.Fatal("expected match on header")
-	}
-	if f.Match([]byte("abc"), []byte(`{"event":"refund"}`), nil) {
-		t.Fatal("expected no match")
-	}
-}
-
-// TestFilterRegex memastikan pola /regex/ bekerja.
-func TestFilterRegex(t *testing.T) {
-	f := NewFilter(`/order-\d+/`, FilterOptions{MatchValue: true})
-	if !f.Match(nil, []byte(`{"order_id":"order-42"}`), nil) {
-		t.Fatal("expected regex match")
-	}
-	if f.Match(nil, []byte(`{"order_id":"abc"}`), nil) {
-		t.Fatal("expected no regex match")
-	}
-}
-
-// TestFilterCEL memastikan ekspresi CEL sederhana bekerja.
-func TestFilterCEL(t *testing.T) {
-	f := NewFilter(`value.userId == "123"`, FilterOptions{MatchValue: true})
-	if !f.Match(nil, []byte(`{"userId":"123","name":"x"}`), nil) {
-		t.Fatal("expected CEL match on userId")
-	}
-	if f.Match(nil, []byte(`{"userId":"456"}`), nil) {
-		t.Fatal("expected no CEL match")
-	}
-
-	f2 := NewFilter(`headers.source contains "pay"`, FilterOptions{MatchHeaders: true})
-	if !f2.Match(nil, nil, map[string]string{"source": "payment"}) {
-		t.Fatal("expected CEL header contains match")
-	}
-}
-
-// TestFilterCELFastPath memastikan target yang tidak ada di raw bytes langsung
-// di-skip tanpa unmarshal JSON (fast-path optimasi untuk payload besar).
-func TestFilterCELFastPath(t *testing.T) {
-	// Payload besar (meniru HTML berita) dengan id di ujung.
-	big := []byte(`{"content":"<p>` + strings.Repeat("x", 5000) + `</p>","id":"abc123"}`)
-
-	f := NewFilter(`value.id == "abc123"`, FilterOptions{MatchValue: true})
-	if !f.Match(nil, big, nil) {
-		t.Fatal("expected fast-path match when id present")
-	}
-
-	// id tidak ada -> harus cepat salah, tanpa unmarshal.
-	f2 := NewFilter(`value.id == "zzz999"`, FilterOptions{MatchValue: true})
-	if f2.Match(nil, big, nil) {
-		t.Fatal("expected no match when id absent")
-	}
-}
-
-// TestFilterEmpty memastikan query kosong match semua.
-func TestFilterEmpty(t *testing.T) {
-	f := NewFilter("", FilterOptions{MatchValue: true})
-	if !f.Match(nil, []byte("anything"), nil) {
-		t.Fatal("empty filter should match all")
-	}
-}
-
 // TestMatchRegex memastikan filter regex nama topik bekerja.
 func TestMatchRegex(t *testing.T) {
 	cases := []struct {
@@ -119,30 +49,6 @@ func TestBuildStartOffset(t *testing.T) {
 	}
 }
 
-// TestExtractJSON memastikan ekstraksi field nested.
-func TestExtractJSON(t *testing.T) {
-	got := extractJSON([]byte(`{"a":{"b":"hello"},"n":42}`), "a.b")
-	if got != "hello" {
-		t.Fatalf("extractJSON nested = %q, want hello", got)
-	}
-	if extractJSON([]byte(`{"n":42}`), "n") != "42" {
-		t.Fatal("extractJSON int failed")
-	}
-}
-
-// TestContainsBytes memastikan naive search benar.
-func TestContainsBytes(t *testing.T) {
-	if !containsBytes([]byte("hello world"), []byte("world")) {
-		t.Fatal("expected contains")
-	}
-	if containsBytes([]byte("hello"), []byte("world")) {
-		t.Fatal("expected not contains")
-	}
-	if !containsBytes([]byte("abc"), []byte("")) {
-		t.Fatal("empty needle should match")
-	}
-}
-
 // TestTopicListDedup memastikan list topic tanpa duplikat.
 func TestTopicListDedup(t *testing.T) {
 	out := dedupe([]string{"a", "b", "a", "c"})
@@ -168,17 +74,6 @@ func TestContextCancel(t *testing.T) {
 		Topics:  []string{"no-such-topic"},
 		Limit:   1,
 	})
-}
-
-func TestMatchedField(t *testing.T) {
-	f := NewFilter(`value.id == "abc"`, FilterOptions{MatchValue: true})
-	field, target, ok := f.MatchedField()
-	if !ok || field != "id" || target != "abc" {
-		t.Fatalf("MatchedField = %q %q %v", field, target, ok)
-	}
-	if _, _, ok := NewFilter("abc", FilterOptions{MatchValue: true}).MatchedField(); ok {
-		t.Fatal("substring filter must not report a field")
-	}
 }
 
 func TestProgressSnapshot(t *testing.T) {

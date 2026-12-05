@@ -3,10 +3,13 @@ package main
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"sort"
 	"strings"
 	"sync"
 	"sync/atomic"
+
+	"kafkagrep/internal/scan"
 
 	"github.com/twmb/franz-go/pkg/kadm"
 	"github.com/twmb/franz-go/pkg/kgo"
@@ -408,12 +411,10 @@ func scanTopic(ctx context.Context, cl *kgo.Client, topic string,
 		stateByPart[states[i].part] = &states[i]
 	}
 
-	filter := NewFilter(opts.Query, FilterOptions{
-		MatchKey:        opts.MatchKey,
-		MatchValue:      opts.MatchValue,
-		MatchHeaders:    opts.MatchHeaders,
-		CaseInsensitive: opts.CaseInsensitive,
-	})
+	filter, err := scan.NewQueryMatcher(opts.Query, opts.CaseInsensitive)
+	if err != nil {
+		return err
+	}
 
 	for activeCount > 0 {
 		if ctx.Err() != nil {
@@ -476,20 +477,17 @@ func scanTopic(ctx context.Context, cl *kgo.Client, topic string,
 				// the last message never yields an offset >= scanEnd, so this
 				// record is the last one and the partition finishes after it.
 				last := st.scanEnd > 0 && rec.Offset+1 >= st.scanEnd
-				headers := headersMap(rec)
-				if filter.Match(rec.Key, rec.Value, headers) {
+				if field, target, ok := filter.Match(rec.Key, rec.Value, rec.Headers); ok {
 					m := Match{
-						Topic:     topic,
-						Partition: ftp.Partition,
-						Offset:    rec.Offset,
-						Timestamp: rec.Timestamp.UnixMilli(),
-						Key:       string(rec.Key),
-						Value:     string(rec.Value),
-						Headers:   headers,
-					}
-					if f, target, ok := filter.MatchedField(); ok {
-						m.MatchedField = f
-						m.MatchedValue = target
+						Topic:        topic,
+						Partition:    ftp.Partition,
+						Offset:       rec.Offset,
+						Timestamp:    rec.Timestamp.UnixMilli(),
+						Key:          string(rec.Key),
+						Value:        string(rec.Value),
+						Headers:      headersMap(rec),
+						MatchedField: field,
+						MatchedValue: target,
 					}
 					if opts.Limit > 0 && matched.Add(1) > opts.Limit {
 						limitHit = true
@@ -542,6 +540,14 @@ func partitionsForTopic(ctx context.Context, cl *kgo.Client, topic string) ([]in
 	}
 	sort.Slice(parts, func(i, j int) bool { return parts[i] < parts[j] })
 	return parts, nil
+}
+
+func matchRegex(pattern, name string) bool {
+	re, err := regexp.Compile(pattern)
+	if err != nil {
+		return false
+	}
+	return re.MatchString(name)
 }
 
 func headersMap(rec *kgo.Record) map[string]string {
