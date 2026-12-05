@@ -1,13 +1,24 @@
 services:
-  kafkagrep:
+  kg:
     build: .
+    command: ['serve']
+    restart: unless-stopped
+    environment:
+      KG_BROKERS: ${KAFKA_BROKERS:-host.docker.internal:9092}
+      # Inside the container; the published port below stays on loopback.
+      KG_LISTEN: 0.0.0.0:8080
     ports:
-      - '8080:8080'
+      - '127.0.0.1:8080:8080'
     extra_hosts:
       # Linux: reach a broker running on the Docker host.
       - 'host.docker.internal:host-gateway'
-    command: ['-brokers=${KAFKA_BROKERS:-host.docker.internal:9092}', '-web=:8080']
+    volumes:
+      - kg-data:/root/.local/share/kg
+      - ./kg.example.json:/root/.config/kg/config.json:ro
+
+volumes:
+  kg-data:
 
 # Usage:
-#   KAFKA_BROKERS=kafka.example.com:9092 docker compose up --build
-#   docker compose run --rm kafkagrep -brokers=kafka.example.com:9092 -topics=orders -q=order-
+#   KAFKA_BROKERS=kafka.example.com:9092 docker compose up -d --build
+#   docker compose exec kg kg news-raw 3f9c2a1b

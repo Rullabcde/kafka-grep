@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>kg</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<header>
+  <span class="brand">kg</span>
+  <span id="indexStatus" class="index-status" role="status"></span>
+</header>
+<main>
+  <form id="form" autocomplete="off">
+    <input id="topic" class="mono" list="topics" placeholder="topic" aria-label="Topic" spellcheck="false" required>
+    <datalist id="topics"></datalist>
+    <input id="term" class="mono" aria-label="ID atau teks" spellcheck="false">
+    <fieldset class="seg" aria-label="Jenis pencarian">
+      <label><input type="radio" name="mode" value="id"><span>ID</span></label>
+      <label><input type="radio" name="mode" value="text" checked><span>Teks</span></label>
+    </fieldset>
+    <fieldset class="seg" aria-label="Rentang waktu">
+      <label><input type="radio" name="range" value="1h"><span>1h</span></label>
+      <label><input type="radio" name="range" value="6h"><span>6h</span></label>
+      <label><input type="radio" name="range" value="1d"><span>1d</span></label>
+      <label><input type="radio" name="range" value="all" checked><span>all</span></label>
+    </fieldset>
+    <button id="go" type="submit">Cari</button>
+  </form>
+
+  <div id="progress" class="progress" hidden>
+    <div class="bar"><i id="barFill"></i></div>
+    <span id="progressText" class="mono"></span>
+  </div>
+
+  <p id="statusText" class="status" role="status" aria-live="polite"></p>
+  <p id="note" class="note" hidden></p>
+  <section id="empty" class="empty"></section>
+
+  <div id="split" class="split" hidden>
+    <ol id="results" class="results" aria-label="Hasil, terbaru di atas"></ol>
+    <article id="detail" class="detail" aria-label="Detail pesan">
+      <div class="detail-head">
+        <dl id="meta" class="mono"></dl>
+        <button id="copy" type="button" class="small">Copy</button>
+      </div>
+      <pre id="value" class="mono"></pre>
+    </article>
+  </div>
+</main>
+<script src="/app.js"></script>
+</body>
+</html>
