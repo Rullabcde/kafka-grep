@@ -252,3 +252,9 @@ func TestParseSince(t *testing.T) {
 		t.Error("garbage must error")
 	}
 }
+
+func TestDedupe(t *testing.T) {
+	if got := strings.Join(dedupe([]string{"a", "b", "a", "c"}), ","); got != "a,b,c" {
+		t.Fatalf("got %s", got)
+	}
+}

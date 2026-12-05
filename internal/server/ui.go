@@ -1,4 +1,4 @@
-package main
+package server
 
 // The page targets a Vercel-style monochrome shell: black ground, hairline
 // borders, Geist type, one blue accent reserved for focus and the matched field.
