@@ -1,6 +1,7 @@
 package scan
 
 import (
+	"runtime"
 	"strings"
 	"testing"
 
@@ -91,11 +92,22 @@ func TestQueryMatcherIgnoreCase(t *testing.T) {
 	}
 }
 
+// Allocation is measured in bytes: copying the value to lower-case it would cost
+// at least its length per record. (Counting allocations is unstable under -race,
+// which makes sync.Pool drop items.)
 func TestQueryMatcherIgnoreCaseAllocs(t *testing.T) {
 	m := query(t, "needle", true)
 	value := []byte(strings.Repeat("HAYSTACK ", 4000))
-	if n := testing.AllocsPerRun(20, func() { m.Match(nil, value, nil) }); n > 1 {
-		t.Fatalf("allocs per record = %v", n)
+	const runs = 200
+	var before, after runtime.MemStats
+	m.Match(nil, value, nil)
+	runtime.ReadMemStats(&before)
+	for range runs {
+		m.Match(nil, value, nil)
+	}
+	runtime.ReadMemStats(&after)
+	if per := (after.TotalAlloc - before.TotalAlloc) / runs; per > uint64(len(value))/2 {
+		t.Fatalf("allocated %d bytes per %d byte record", per, len(value))
 	}
 }
 
