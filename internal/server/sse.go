@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"kafkagrep/internal/index"
 	"kafkagrep/internal/scan"
 )
 
@@ -33,6 +34,64 @@ func (s *Server) search(w http.ResponseWriter, r *http.Request) {
 		out.write("error", errorEvent{Kind: kind, Message: msg})
 	}
 
+	progress := scan.NewProgress()
+	start := time.Now()
+	// withProgress streams progress while fn runs. Nothing else may write to w
+	// after it returns.
+	withProgress := func(fn func()) {
+		done := make(chan struct{})
+		var ticker sync.WaitGroup
+		ticker.Go(func() {
+			t := time.NewTicker(250 * time.Millisecond)
+			defer t.Stop()
+			for {
+				select {
+				case <-done:
+					return
+				case <-t.C:
+					out.write("progress", progressAt(progress, time.Since(start)))
+				}
+			}
+		})
+		defer ticker.Wait()
+		defer close(done)
+		fn()
+	}
+	finish := func(err error, ev doneEvent) {
+		switch {
+		case errors.Is(err, context.Canceled):
+		case err != nil:
+			fail(err)
+		default:
+			ev.ElapsedMS = time.Since(start).Milliseconds()
+			out.write("done", ev)
+		}
+	}
+
+	if q.Get("id") != "" {
+		topics := splitList(q.Get("topics"))
+		if len(topics) != 1 {
+			fail(errors.New("filter is not valid: ID search needs exactly one topic"))
+			return
+		}
+		req, err := s.lookupRequest(q, topics[0], 1)
+		if err != nil {
+			fail(err)
+			return
+		}
+		req.Progress = progress
+		var res index.LookupResult
+		withProgress(func() { res, err = index.Lookup(r.Context(), s.store, s.cfg.Brokers, req) })
+		for _, m := range res.Matches {
+			out.write("match", m)
+		}
+		finish(err, doneEvent{
+			Matches: len(res.Matches), Scanned: res.Scanned, Bytes: res.Bytes, Source: res.Source,
+			Checked: res.Checked, MayHaveNewer: res.MayHaveNewer, Indexed: res.Indexed,
+		})
+		return
+	}
+
 	since, err := scan.ParseSince(q.Get("since"))
 	if err != nil {
 		fail(err)
@@ -48,40 +107,14 @@ func (s *Server) search(w http.ResponseWriter, r *http.Request) {
 		limit = defaultWebLimit
 	}
 	from, _ := strconv.ParseInt(q.Get("from"), 10, 64)
-	progress := scan.NewProgress()
-	start := time.Now()
-
-	done := make(chan struct{})
-	var ticker sync.WaitGroup
-	ticker.Go(func() {
-		t := time.NewTicker(250 * time.Millisecond)
-		defer t.Stop()
-		for {
-			select {
-			case <-done:
-				return
-			case <-t.C:
-				out.write("progress", progressAt(progress, time.Since(start)))
-			}
-		}
+	var res scan.Result
+	withProgress(func() {
+		res, err = scan.Run(r.Context(), scan.Options{
+			Brokers: s.cfg.Brokers, Topics: splitList(q.Get("topics")), Regex: q.Get("regex"),
+			Since: since, FromOffset: from, Limit: limit, Matcher: matcher, Progress: progress,
+		}, func(m scan.Match) { out.write("match", m) })
 	})
-	res, err := scan.Run(r.Context(), scan.Options{
-		Brokers: s.cfg.Brokers, Topics: splitList(q.Get("topics")), Regex: q.Get("regex"),
-		Since: since, FromOffset: from, Limit: limit, Matcher: matcher, Progress: progress,
-	}, func(m scan.Match) { out.write("match", m) })
-	close(done)
-	ticker.Wait() // nothing may write to w after the handler returns
-
-	switch {
-	case errors.Is(err, context.Canceled):
-	case err != nil:
-		fail(err)
-	default:
-		out.write("done", doneEvent{
-			Matches: res.Matches, Scanned: res.Scanned, Bytes: res.Bytes,
-			ElapsedMS: time.Since(start).Milliseconds(), Source: "scan",
-		})
-	}
+	finish(err, doneEvent{Matches: res.Matches, Scanned: res.Scanned, Bytes: res.Bytes, Source: "scan", Checked: res.Checked})
 }
 
 type progressEvent struct {
@@ -112,6 +145,10 @@ type doneEvent struct {
 	Bytes     int64  `json:"bytes"`
 	ElapsedMS int64  `json:"elapsed_ms"`
 	Source    string `json:"source"`
+
+	Checked      []scan.Range `json:"checked"`
+	MayHaveNewer bool         `json:"may_have_newer"`
+	Indexed      bool         `json:"indexed"`
 }
 
 type sseWriter struct {

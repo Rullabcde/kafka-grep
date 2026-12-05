@@ -113,11 +113,10 @@ type layout struct {
 	starts, ends map[int32]int64
 }
 
-func (ix *Indexer) layout(ctx context.Context, adm *kadm.Client) (layout, error) {
+func fetchLayout(ctx context.Context, adm *kadm.Client, t string) (layout, error) {
 	var l layout
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
-	t := ix.topic.Topic
 	details, err := adm.ListTopics(ctx, t)
 	if err != nil {
 		return l, fmt.Errorf("list topics: %w", err)
@@ -189,7 +188,7 @@ func (ix *Indexer) session(ctx context.Context) error {
 	defer meta.Close()
 	adm := kadm.NewClient(meta)
 
-	l, err := ix.layout(ctx, adm)
+	l, err := fetchLayout(ctx, adm, ix.topic.Topic)
 	if err != nil {
 		return err
 	}
@@ -250,7 +249,7 @@ func (ix *Indexer) session(ctx context.Context) error {
 		}
 
 		if time.Since(lastRefresh) >= ix.refresh {
-			now, err := ix.layout(ctx, adm)
+			now, err := fetchLayout(ctx, adm, ix.topic.Topic)
 			if err != nil {
 				return err
 			}

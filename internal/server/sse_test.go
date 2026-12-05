@@ -7,12 +7,18 @@ import (
 	"testing"
 
 	"kafkagrep/internal/config"
+	"kafkagrep/internal/index"
 	"kafkagrep/internal/kafkatest"
 )
 
 func get(t *testing.T, cfg config.Config, path string) (int, string, string) {
 	t.Helper()
-	h, err := New(cfg)
+	return getWith(t, cfg, nil, nil, path)
+}
+
+func getWith(t *testing.T, cfg config.Config, store *index.Store, indexers []*index.Indexer, path string) (int, string, string) {
+	t.Helper()
+	h, err := New(cfg, store, indexers)
 	if err != nil {
 		t.Fatal(err)
 	}
